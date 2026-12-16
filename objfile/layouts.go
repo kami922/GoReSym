@@ -902,6 +902,18 @@ func parseRtypeGeneric(rawData []byte, runtimeVersion string, is64bit bool, litt
 		return nil, 0, fmt.Errorf("unknown runtime version: %s", runtimeVersion)
 	}
 
+	// read_memory returns fewer bytes than requested when the type address is
+	// near the end of a segment, so a malformed binary can hand us a short slice.
+	// Every field offset in the layout tables lies inside BaseSize, so this one
+	// check covers all reads below.
+	needed := layout.BaseSize64
+	if !is64bit {
+		needed = layout.BaseSize32
+	}
+	if len(rawData) < needed {
+		return nil, 0, fmt.Errorf("rtype data too short: got %d bytes, need %d", len(rawData), needed)
+	}
+
 	rt := &RtypeIntermediate{}
 
 	for _, field := range layout.Fields {
